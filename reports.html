@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ExamGuard AI — Generate and download examination seating reports." />
+  <title>ExamGuard AI — Reports</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+  <link rel="stylesheet" href="styles.css" />
+
+  <style>
+    body { overflow: auto; align-items: flex-start; }
+
+    .page-wrapper {
+      position: relative; z-index: 1;
+      width: 100%; min-height: 100vh;
+      display: flex; flex-direction: column;
+    }
+
+    /* ── Topbar ── */
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 32px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+      position: sticky; top: 0; z-index: 10;
+    }
+    .topbar-brand { display: flex; align-items: center; gap: 12px; }
+    .topbar-brand h1 { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+    .topbar-brand h1 span {
+      background: linear-gradient(135deg,#6c63ff,#3bcfcf);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+    .back-btn {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 16px;
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px; color: #8890b0; font-family: inherit;
+      font-size: 0.85rem; font-weight: 500; cursor: pointer; text-decoration: none;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.09); color: #e8eaf6; border-color: rgba(255,255,255,0.18); }
+
+    .btn-print-top {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 20px;
+      background: linear-gradient(135deg, #6c63ff, #3bcfcf);
+      border: none; border-radius: 10px; color: #fff;
+      font-family: inherit; font-size: 0.87rem; font-weight: 700;
+      cursor: pointer; transition: opacity 0.2s, transform 0.2s;
+      box-shadow: 0 3px 14px rgba(108,99,255,0.25);
+    }
+    .btn-print-top:hover { opacity: 0.9; transform: translateY(-1px); }
+    .btn-print-top:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-download-pdf {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 20px;
+      background: rgba(59,207,207,0.12); border: 1px solid rgba(59,207,207,0.4);
+      border-radius: 10px; color: #3bcfcf;
+      font-family: inherit; font-size: 0.87rem; font-weight: 700;
+      cursor: pointer; transition: background 0.2s, border-color 0.2s, transform 0.2s;
+    }
+    .btn-download-pdf:hover { background: rgba(59,207,207,0.22); border-color: rgba(59,207,207,0.6); transform: translateY(-1px); }
+    .btn-download-pdf:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    /* ── Page Content ── */
+    .page-main {
+      flex: 1; max-width: 1100px; width: 100%;
+      margin: 0 auto; padding: 36px 24px;
+      box-sizing: border-box; display: flex; flex-direction: column; gap: 28px;
+    }
+
+    /* Loading state */
+    .loading-state {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 16px; padding: 80px 24px; color: #8890b0; text-align: center;
+    }
+    .load-spinner {
+      width: 40px; height: 40px;
+      border: 3px solid rgba(108,99,255,0.15); border-top-color: #6c63ff;
+      border-radius: 50%; animation: spin 0.9s linear infinite;
+    }
+    .loading-state p { font-size: 0.9rem; }
+
+    /* Error / no-data state */
+    .info-card {
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 16px; padding: 32px; text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 14px;
+    }
+    .info-card svg { opacity: 0.3; }
+    .info-card h3 { font-size: 1.05rem; color: #e8eaf6; margin: 0; }
+    .info-card p  { font-size: 0.85rem; color: #8890b0; line-height: 1.6; max-width: 400px; margin: 0; }
+    .info-card-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+    .btn-action-link {
+      padding: 9px 20px; border-radius: 10px; font-family: inherit;
+      font-size: 0.85rem; font-weight: 600; cursor: pointer; text-decoration: none;
+      display: inline-flex; align-items: center; gap: 7px; transition: background 0.2s, border-color 0.2s;
+    }
+    .btn-action-link.primary {
+      background: rgba(108,99,255,0.15); border: 1px solid rgba(108,99,255,0.35); color: #6c63ff;
+    }
+    .btn-action-link.primary:hover { background: rgba(108,99,255,0.25); }
+    .btn-action-link.secondary {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); color: #8890b0;
+    }
+    .btn-action-link.secondary:hover { background: rgba(255,255,255,0.09); color: #e8eaf6; }
+
+    /* ── Report Header ── */
+    .report-header {
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 18px; padding: 28px 32px;
+      display: flex; flex-direction: column; gap: 18px;
+    }
+
+    .report-header-top {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+    }
+
+    .report-tag { font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: #6c63ff; margin-bottom: 6px; }
+    .report-title { font-size: 1.7rem; font-weight: 700; letter-spacing: -0.03em; color: #e8eaf6; line-height: 1.2; }
+    .report-subtitle { font-size: 0.85rem; color: #8890b0; margin-top: 4px; }
+
+    .report-timestamp {
+      font-size: 0.75rem; color: #525870; text-align: right; flex-shrink: 0;
+      background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 8px; padding: 8px 12px; line-height: 1.5;
+    }
+    .report-timestamp strong { color: #8890b0; display: block; }
+
+    /* Summary stats row */
+    .summary-stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 14px;
+    }
+
+    .stat-tile {
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 12px; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .stat-tile-label { font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: #525870; }
+    .stat-tile-value { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+    .stat-tile-value.purple { color: #6c63ff; }
+    .stat-tile-value.teal   { color: #3bcfcf; }
+    .stat-tile-value.amber  { color: #fbbf24; }
+    .stat-tile-value.green  { color: #2dd4a0; }
+
+    /* ── Room Summary Table ── */
+    .section-heading {
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.07em; color: #525870; margin-bottom: 12px;
+    }
+
+    .summary-table-wrap {
+      background: rgba(255,255,255,0.02); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 14px; overflow-x: auto;
+    }
+
+    table.room-summary {
+      width: 100%; border-collapse: collapse; font-size: 0.84rem;
+    }
+    table.room-summary thead th {
+      background: rgba(255,255,255,0.04); padding: 10px 16px;
+      text-align: left; font-size: 0.68rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em; color: #525870;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    table.room-summary tbody tr { border-bottom: 1px solid rgba(255,255,255,0.04); }
+    table.room-summary tbody tr:last-child { border-bottom: none; }
+    table.room-summary tbody tr:hover { background: rgba(255,255,255,0.03); }
+    table.room-summary tbody td { padding: 10px 16px; color: #8890b0; vertical-align: middle; }
+    table.room-summary tbody td:first-child { font-weight: 600; color: #e8eaf6; }
+    .td-badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 10px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 600;
+    }
+    .td-badge.purple { background: rgba(108,99,255,0.12); color: #6c63ff; }
+    .td-badge.teal   { background: rgba(59,207,207,0.12);  color: #3bcfcf;  }
+    .td-badge.amber  { background: rgba(251,191,36,0.12);  color: #fbbf24;  }
+
+    /* Utilization bar inside table */
+    .util-bar-bg {
+      height: 5px; width: 100px; background: rgba(255,255,255,0.06);
+      border-radius: 999px; overflow: hidden; display: inline-block; vertical-align: middle;
+    }
+    .util-bar-fill {
+      height: 100%; border-radius: 999px;
+      background: linear-gradient(90deg,#6c63ff,#3bcfcf);
+      transition: width 0.4s ease;
+    }
+
+    /* ── Classroom Blocks ── */
+    .rooms-section { display: flex; flex-direction: column; gap: 22px; }
+
+    .classroom-block {
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px; overflow: hidden;
+      animation: slideUp 0.3s ease both;
+    }
+    @keyframes slideUp { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+    .classroom-block-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-wrap: wrap; gap: 10px;
+    }
+
+    .classroom-block-name {
+      font-weight: 700; font-size: 1rem; color: #e8eaf6;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .classroom-block-name svg { color: #6c63ff; }
+
+    .block-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+    .badge {
+      padding: 4px 12px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 600; border: 1px solid;
+    }
+    .badge-purple { background: rgba(108,99,255,0.12); color: #6c63ff; border-color: rgba(108,99,255,0.25); }
+    .badge-teal   { background: rgba(59,207,207,0.12);  color: #3bcfcf;  border-color: rgba(59,207,207,0.25); }
+    .badge-amber  { background: rgba(251,191,36,0.12);  color: #fbbf24;  border-color: rgba(251,191,36,0.25); }
+
+    /* Util inline bar */
+    .util-inline {
+      display: flex; align-items: center; gap: 8px;
+      font-size: 0.75rem; color: #525870;
+    }
+    .util-inline-bar {
+      width: 80px; height: 5px;
+      background: rgba(255,255,255,0.07); border-radius: 999px; overflow: hidden;
+    }
+    .util-inline-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#6c63ff,#3bcfcf); }
+
+    /* Bench grid */
+    .bench-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+      gap: 8px; padding: 16px 20px;
+    }
+
+    .bench-cell {
+      border-radius: 10px; padding: 10px 12px;
+      font-size: 0.78rem; border: 1px solid;
+      transition: transform 0.15s;
+    }
+    .bench-cell.occupied {
+      background: rgba(108,99,255,0.07); border-color: rgba(108,99,255,0.25);
+    }
+    .bench-cell.occupied:hover { transform: scale(1.02); }
+    .bench-cell.empty {
+      background: rgba(255,255,255,0.02); border-color: rgba(255,255,255,0.06);
+      border-style: dashed; opacity: 0.4;
+    }
+
+    .bench-num { font-size: 0.62rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: #525870; margin-bottom: 4px; }
+    .bench-roll { font-weight: 700; font-size: 0.88rem; color: #e8eaf6; }
+    .bench-dept { font-size: 0.7rem; color: #6c63ff; margin-top: 2px; font-weight: 500; }
+    .bench-empty-text { color: #525870; font-size: 0.78rem; }
+
+    /* ── Page Guard ── */
+    #page-guard {
+      position: fixed; inset: 0; background: #0d0f1a;
+      display: flex; align-items: center; justify-content: center;
+      z-index: 999; transition: opacity 0.3s ease;
+    }
+    #page-guard.fade-out { opacity: 0; pointer-events: none; }
+    .guard-spinner {
+      width: 36px; height: 36px;
+      border: 3px solid rgba(108,99,255,0.2); border-top-color: #6c63ff;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+
+    /* ── Print styles ── */
+    @media print {
+      .topbar, #page-guard, .btn-print-top, .back-btn { display: none !important; }
+      body { background: #fff !important; }
+      .bg-blob { display: none !important; }
+      .page-main { padding: 0; gap: 20px; }
+      .report-header, .classroom-block, .summary-table-wrap {
+        background: #fff !important; border: 1px solid #ddd !important;
+        box-shadow: none !important; border-radius: 8px !important;
+      }
+      .report-title, .classroom-block-name, .bench-roll { color: #000 !important; }
+      .report-subtitle, .bench-dept, .stat-tile-label, .section-heading, .bench-num { color: #555 !important; }
+      .bench-cell.occupied { background: #f0eeff !important; border-color: #c4b8ff !important; }
+      .bench-cell.empty { opacity: 0.5 !important; }
+      .stat-tile-value.purple { color: #6c63ff !important; }
+      .stat-tile-value.teal   { color: #008080 !important; }
+      .badge-purple, .td-badge.purple { color: #6c63ff !important; background: #f0eeff !important; }
+      .classroom-block { break-inside: avoid; }
+      .stat-tile { background: #f9f9f9 !important; border: 1px solid #eee !important; }
+      table.room-summary thead th { background: #f4f4f4 !important; color: #555 !important; }
+      table.room-summary tbody td { color: #333 !important; }
+      table.room-summary tbody td:first-child { color: #000 !important; }
+    }
+
+    /* ── Responsive ── */
+    @media (max-width: 640px) {
+      .topbar { padding: 14px 18px; }
+      .page-main { padding: 20px 16px; }
+      .report-header { padding: 20px; }
+      .report-title { font-size: 1.3rem; }
+      .bench-grid { grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bg-blob blob-1" aria-hidden="true"></div>
+  <div class="bg-blob blob-2" aria-hidden="true"></div>
+
+  <div id="page-guard" role="status" aria-label="Verifying session…">
+    <div class="guard-spinner"></div>
+  </div>
+
+  <div class="page-wrapper" id="page-content" style="display:none;">
+
+    <!-- Topbar -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="url(#grad-r)"/>
+          <path d="M16 7L9 11V17C9 21.1 12.1 24.9 16 26C19.9 24.9 23 21.1 23 17V11L16 7Z" fill="white" fill-opacity="0.9"/>
+          <path d="M13.5 16.5L15.5 18.5L19 14.5" stroke="#6C63FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="grad-r" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#6C63FF"/><stop offset="1" stop-color="#3BCFCF"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <h1>ExamGuard <span>AI</span></h1>
+      </div>
+      <div class="topbar-right" style="display:flex; gap:10px; align-items:center;">
+        <select id="capacity-input" aria-label="Students per bench" style="background:rgba(255,255,255,0.05); border:1px solid rgba(255,255,255,0.1); border-radius:9px; padding:6px 12px; color:#e8eaf6; font-size:0.8rem; outline:none; cursor:pointer;" title="Students per Bench">
+          <option value="1">1 Student / Bench</option>
+          <option value="2" selected>2 Students / Bench</option>
+        </select>
+        <a href="dashboard.html" class="back-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          Dashboard
+        </a>
+        <button type="button" class="btn-download-pdf" id="download-pdf-btn" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          PDF
+        </button>
+        <button type="button" class="btn-print-top" id="print-btn" disabled>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+          Print
+        </button>
+      </div>
+    </header>
+
+    <!-- Main content -->
+    <main class="page-main" id="page-main" role="main">
+
+      <!-- Loading -->
+      <div class="loading-state" id="loading-state">
+        <div class="load-spinner"></div>
+        <p>Loading student groups and classrooms…</p>
+      </div>
+
+      <!-- Report content (hidden until generated) -->
+      <div id="report-content" style="display:none; flex-direction:column; gap:28px;">
+
+        <!-- Report header -->
+        <div class="report-header" id="report-header">
+          <div class="report-header-top">
+            <div class="report-title-block">
+              <p class="report-tag">ExamGuard AI — Examination Report</p>
+              <h2 class="report-title">Seating Arrangement</h2>
+              <p class="report-subtitle">Auto-generated from saved student groups and classrooms. One student per bench.</p>
+            </div>
+            <div class="report-timestamp" id="report-timestamp">
+              <strong>Generated</strong>
+              —
+            </div>
+          </div>
+          <div class="summary-stats" id="summary-stats"></div>
+        </div>
+
+        <!-- Room summary table -->
+        <div>
+          <p class="section-heading">Room Summary</p>
+          <div class="summary-table-wrap">
+            <table class="room-summary" id="room-summary-table">
+              <thead>
+                <tr>
+                  <th>Room</th>
+                  <th>Total Benches</th>
+                  <th>Seated</th>
+                  <th>Empty</th>
+                  <th>Utilization</th>
+                </tr>
+              </thead>
+              <tbody id="summary-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Classroom bench grids -->
+        <div>
+          <p class="section-heading">Detailed Seating Plan</p>
+          <div class="rooms-section" id="rooms-section"></div>
+        </div>
+
+      </div><!-- /report-content -->
+
+    </main>
+  </div>
+
+  <script src="reports.js"></script>
+</body>
+</html>

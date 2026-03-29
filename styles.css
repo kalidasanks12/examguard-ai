@@ -1,0 +1,457 @@
+/* =============================================
+   ExamGuard AI — styles.css
+   ============================================= */
+
+/* ---------- Design Tokens ---------- */
+:root {
+  --clr-bg: #0d0f1a;
+  --clr-surface: rgba(255, 255, 255, 0.04);
+  --clr-surface-hover: rgba(255, 255, 255, 0.07);
+  --clr-border: rgba(255, 255, 255, 0.08);
+  --clr-border-focus: rgba(108, 99, 255, 0.6);
+
+  --clr-primary: #6c63ff;
+  --clr-primary-light: #8b85ff;
+  --clr-secondary: #3bcfcf;
+  --clr-accent-grad: linear-gradient(135deg, #6c63ff 0%, #3bcfcf 100%);
+
+  --clr-text: #e8eaf6;
+  --clr-text-muted: #8890b0;
+  --clr-text-placeholder: #4a5078;
+
+  --clr-success: #2dd4a0;
+  --clr-success-bg: rgba(45, 212, 160, 0.1);
+  --clr-error: #f87171;
+  --clr-error-bg: rgba(248, 113, 113, 0.1);
+  --clr-info: #60a5fa;
+  --clr-info-bg: rgba(96, 165, 250, 0.1);
+
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+
+  --shadow-card: 0 24px 80px rgba(0, 0, 0, 0.5), 0 4px 20px rgba(0, 0, 0, 0.3);
+  --shadow-btn: 0 4px 20px rgba(108, 99, 255, 0.4);
+
+  --transition: 0.25s ease;
+  --transition-slow: 0.4s ease;
+}
+
+/* ---------- Reset & Base ---------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--clr-bg);
+  color: var(--clr-text);
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  position: relative;
+}
+
+/* ---------- Background Blobs ---------- */
+.bg-blob {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(110px);
+  opacity: 0.18;
+  pointer-events: none;
+  z-index: 0;
+  animation: float 12s ease-in-out infinite alternate;
+}
+
+.blob-1 {
+  width: 600px;
+  height: 600px;
+  background: radial-gradient(circle, #6c63ff, transparent 70%);
+  top: -180px;
+  left: -180px;
+  animation-duration: 14s;
+}
+
+.blob-2 {
+  width: 500px;
+  height: 500px;
+  background: radial-gradient(circle, #3bcfcf, transparent 70%);
+  bottom: -180px;
+  right: -180px;
+  animation-duration: 10s;
+  animation-delay: -5s;
+}
+
+@keyframes float {
+  from { transform: translate(0, 0) scale(1); }
+  to   { transform: translate(30px, 20px) scale(1.06); }
+}
+
+/* ---------- Auth Wrapper ---------- */
+.auth-wrapper {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  padding: 24px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---------- Auth Card ---------- */
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--clr-surface);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-xl);
+  padding: 40px 36px;
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow: var(--shadow-card);
+  animation: slideUp 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* ---------- Brand / Logo ---------- */
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+
+.brand-icon {
+  flex-shrink: 0;
+  filter: drop-shadow(0 4px 12px rgba(108, 99, 255, 0.5));
+  transition: transform var(--transition);
+}
+
+.brand-icon:hover {
+  transform: scale(1.08) rotate(-3deg);
+}
+
+.brand-text h1 {
+  font-size: 1.45rem;
+  font-weight: 700;
+  color: var(--clr-text);
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.brand-text h1 span {
+  background: var(--clr-accent-grad);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.brand-subtitle {
+  font-size: 0.72rem;
+  color: var(--clr-text-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+
+/* ---------- Form Header ---------- */
+.form-title {
+  font-size: 1.55rem;
+  font-weight: 700;
+  color: var(--clr-text);
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+  transition: opacity var(--transition);
+}
+
+.form-subtitle {
+  font-size: 0.875rem;
+  color: var(--clr-text-muted);
+  margin-top: 6px;
+  margin-bottom: 28px;
+  transition: opacity var(--transition);
+}
+
+/* ---------- Form Groups ---------- */
+.form-group {
+  margin-bottom: 18px;
+  transition: opacity var(--transition), max-height var(--transition-slow);
+  overflow: hidden;
+}
+
+.form-group.hidden {
+  max-height: 0 !important;
+  opacity: 0;
+  margin-bottom: 0;
+  pointer-events: none;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--clr-text-muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+/* ---------- Input Wrapper ---------- */
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.input-icon {
+  position: absolute;
+  left: 14px;
+  color: var(--clr-text-placeholder);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  transition: color var(--transition);
+}
+
+.input-wrapper:focus-within .input-icon {
+  color: var(--clr-primary-light);
+}
+
+.input-wrapper input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  color: var(--clr-text);
+  font-family: inherit;
+  font-size: 0.9rem;
+  padding: 12px 44px 12px 44px;
+  outline: none;
+  transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
+}
+
+.input-wrapper input::placeholder {
+  color: var(--clr-text-placeholder);
+}
+
+.input-wrapper input:focus {
+  border-color: var(--clr-primary);
+  background: rgba(108, 99, 255, 0.06);
+  box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.18);
+}
+
+.input-wrapper input:hover:not(:focus) {
+  border-color: rgba(255, 255, 255, 0.15);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+/* ---------- Password Toggle ---------- */
+.toggle-pw {
+  position: absolute;
+  right: 13px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--clr-text-placeholder);
+  display: flex;
+  align-items: center;
+  padding: 4px;
+  border-radius: 6px;
+  transition: color var(--transition), background var(--transition);
+}
+
+.toggle-pw:hover {
+  color: var(--clr-primary-light);
+  background: rgba(108, 99, 255, 0.12);
+}
+
+/* ---------- Status Message ---------- */
+.status-msg {
+  font-size: 0.85rem;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  padding: 0;
+  max-height: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: all var(--transition-slow);
+  text-align: center;
+}
+
+.status-msg.visible {
+  padding: 10px 14px;
+  max-height: 80px;
+  opacity: 1;
+  margin-bottom: 16px;
+}
+
+.status-msg.success {
+  color: var(--clr-success);
+  background: var(--clr-success-bg);
+  border: 1px solid rgba(45, 212, 160, 0.25);
+}
+
+.status-msg.error {
+  color: var(--clr-error);
+  background: var(--clr-error-bg);
+  border: 1px solid rgba(248, 113, 113, 0.25);
+}
+
+.status-msg.info {
+  color: var(--clr-info);
+  background: var(--clr-info-bg);
+  border: 1px solid rgba(96, 165, 250, 0.25);
+}
+
+/* ---------- Primary Button ---------- */
+.btn-primary {
+  width: 100%;
+  padding: 13px;
+  background: var(--clr-accent-grad);
+  border: none;
+  border-radius: var(--radius-md);
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  letter-spacing: 0.02em;
+  box-shadow: var(--shadow-btn);
+  transition: opacity var(--transition), transform var(--transition), box-shadow var(--transition);
+  position: relative;
+  overflow: hidden;
+}
+
+.btn-primary::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255, 255, 255, 0);
+  transition: background var(--transition);
+}
+
+.btn-primary:hover::after {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+  box-shadow: 0 2px 10px rgba(108, 99, 255, 0.3);
+}
+
+.btn-primary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Spinner */
+.btn-spinner {
+  width: 18px;
+  height: 18px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---------- Divider ---------- */
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 20px 0;
+  color: var(--clr-text-placeholder);
+  font-size: 0.8rem;
+}
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--clr-border);
+}
+
+/* ---------- Secondary Button ---------- */
+.btn-secondary {
+  width: 100%;
+  padding: 12px;
+  background: var(--clr-surface);
+  border: 1px solid var(--clr-border);
+  border-radius: var(--radius-md);
+  color: var(--clr-text);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition), transform var(--transition);
+  letter-spacing: 0.01em;
+}
+
+.btn-secondary:hover {
+  background: var(--clr-surface-hover);
+  border-color: rgba(108, 99, 255, 0.4);
+  color: var(--clr-primary-light);
+}
+
+.btn-secondary:active {
+  transform: scale(0.98);
+}
+
+/* ---------- Card Footer ---------- */
+.card-footer-note {
+  text-align: center;
+  font-size: 0.72rem;
+  color: var(--clr-text-placeholder);
+  margin-top: 24px;
+}
+
+/* ---------- Utility ---------- */
+.hidden {
+  display: none !important;
+}
+
+/* ---------- Responsive ---------- */
+@media (max-width: 480px) {
+  .auth-card {
+    padding: 32px 22px;
+    border-radius: var(--radius-lg);
+  }
+
+  .brand-text h1 {
+    font-size: 1.25rem;
+  }
+
+  .form-title {
+    font-size: 1.35rem;
+  }
+}

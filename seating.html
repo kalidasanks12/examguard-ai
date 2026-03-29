@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="ExamGuard AI — Generate intelligent seating arrangements for examinations." />
+  <title>ExamGuard AI — Generate Seating</title>
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Supabase CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  
+  <!-- PDF.js CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+  <script src="pdfParser.js"></script>
+
+  <!-- Shared styles -->
+  <link rel="stylesheet" href="styles.css" />
+
+  <style>
+    /* ── Layout ──────────────────────────────────────────── */
+    body { overflow: auto; align-items: flex-start; }
+
+    .page-wrapper {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ── Topbar ──────────────────────────────────────────── */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 32px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.07);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .topbar-brand { display: flex; align-items: center; gap: 12px; }
+    .topbar-brand h1 { font-size: 1.1rem; font-weight: 700; letter-spacing: -0.02em; }
+    .topbar-brand h1 span {
+      background: linear-gradient(135deg,#6c63ff,#3bcfcf);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+    .back-btn {
+      display: flex; align-items: center; gap: 8px;
+      padding: 8px 16px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      color: #8890b0; font-family: inherit; font-size: 0.85rem;
+      font-weight: 500; cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+      text-decoration: none;
+    }
+    .back-btn:hover { background: rgba(255,255,255,0.09); color: #e8eaf6; border-color: rgba(255,255,255,0.18); }
+
+    /* ── Main Content ────────────────────────────────────── */
+    .page-main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 0;
+      max-width: 1400px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 32px 24px;
+      box-sizing: border-box;
+      align-items: start;
+    }
+
+    /* ── Left Panel (Inputs) ─────────────────────────────── */
+    .input-panel {
+      padding-right: 28px;
+      border-right: 1px solid rgba(255,255,255,0.07);
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    .panel-title {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #6c63ff;
+      margin-bottom: 4px;
+    }
+
+    .panel-heading {
+      font-size: 1.4rem;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      color: #e8eaf6;
+      margin-bottom: 4px;
+    }
+
+    .panel-subheading {
+      font-size: 0.85rem;
+      color: #8890b0;
+      line-height: 1.5;
+    }
+
+    /* Section card */
+    .section-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .section-card-title {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: #e8eaf6;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .section-card-title svg { color: #6c63ff; }
+
+    /* Group list */
+    .group-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .group-row {
+      display: grid;
+      grid-template-columns: 1fr 72px 72px 36px;
+      gap: 8px;
+      align-items: center;
+      animation: fadeSlideIn 0.25s ease both;
+    }
+
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .group-row input {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: #e8eaf6;
+      font-family: inherit;
+      font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+      box-sizing: border-box;
+    }
+    .group-row input::placeholder { color: #525870; }
+    .group-row input:focus {
+      border-color: rgba(108,99,255,0.5);
+      background: rgba(108,99,255,0.06);
+    }
+
+    /* Column headers */
+    .group-headers {
+      display: grid;
+      grid-template-columns: 1fr 72px 72px 36px;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .group-headers span {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #525870;
+      padding-left: 2px;
+    }
+
+    .btn-icon {
+      width: 34px; height: 34px;
+      display: flex; align-items: center; justify-content: center;
+      border-radius: 8px;
+      border: 1px solid rgba(248,113,113,0.25);
+      background: rgba(248,113,113,0.08);
+      color: #f87171;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s, transform 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-icon:hover { background: rgba(248,113,113,0.18); border-color: rgba(248,113,113,0.45); }
+    .btn-icon:active { transform: scale(0.93); }
+
+    .btn-add {
+      display: flex; align-items: center; gap: 7px;
+      padding: 9px 14px;
+      background: rgba(108,99,255,0.08);
+      border: 1px dashed rgba(108,99,255,0.35);
+      border-radius: 10px;
+      color: #6c63ff;
+      font-family: inherit; font-size: 0.82rem; font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, border-color 0.2s;
+      width: 100%;
+    }
+    .btn-add:hover { background: rgba(108,99,255,0.14); border-color: rgba(108,99,255,0.6); }
+
+    /* Classroom list */
+    .classroom-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .classroom-row {
+      display: grid;
+      grid-template-columns: 1fr 60px 60px 36px;
+      gap: 8px;
+      align-items: center;
+      animation: fadeSlideIn 0.25s ease both;
+    }
+    .classroom-row input {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: #e8eaf6;
+      font-family: inherit; font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+      box-sizing: border-box;
+    }
+    .classroom-row input::placeholder { color: #525870; }
+    .classroom-row input:focus {
+      border-color: rgba(59,207,207,0.5);
+      background: rgba(59,207,207,0.05);
+    }
+    .classroom-headers {
+      display: grid;
+      grid-template-columns: 1fr 60px 60px 36px;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .classroom-headers span {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #525870;
+      padding-left: 2px;
+    }
+
+    /* Invigilator list */
+    .invigilator-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .invigilator-headers {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 36px;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .invigilator-headers span {
+      font-size: 0.68rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #525870;
+      padding-left: 2px;
+    }
+
+    .invigilator-row {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 36px;
+      gap: 8px;
+      align-items: center;
+      animation: fadeSlideIn 0.25s ease both;
+    }
+    .invigilator-row input {
+      width: 100%;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 9px;
+      padding: 8px 10px;
+      color: #e8eaf6;
+      font-family: inherit; font-size: 0.82rem;
+      outline: none;
+      transition: border-color 0.2s, background 0.2s;
+      box-sizing: border-box;
+    }
+    .invigilator-row input:focus {
+      border-color: rgba(251,191,36,0.5);
+      background: rgba(251,191,36,0.05);
+    }
+    .classroom-headers span {
+      font-size: 0.68rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: #525870; padding-left: 2px;
+    }
+
+    /* Capacity Select */
+    .capacity-group {
+      display: flex; flex-direction: column; gap: 6px; margin-bottom: 20px;
+      padding: 16px; background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07); border-radius: 12px;
+    }
+    .capacity-group label {
+      font-size: 0.8rem; font-weight: 600; color: #8890b0; display: flex; align-items: center; gap: 8px;
+    }
+    .capacity-group select {
+      width: 100%; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 9px; padding: 10px 14px; color: #e8eaf6; font-family: inherit;
+      font-size: 0.9rem; outline: none; transition: border-color 0.2s; cursor: pointer;
+    }
+    .capacity-group select:focus { border-color: rgba(108,99,255,0.5); }
+    .capacity-group select option { background: #1e2136; color: #e8eaf6; }
+
+    /* Generate button */
+    .btn-generate {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 14px;
+      background: linear-gradient(135deg, #6c63ff, #3bcfcf);
+      border: none;
+      border-radius: 12px;
+      color: #fff;
+      font-family: inherit; font-size: 0.95rem; font-weight: 700;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.2s, box-shadow 0.2s;
+      width: 100%;
+      box-shadow: 0 4px 20px rgba(108,99,255,0.25);
+      letter-spacing: 0.01em;
+    }
+    .btn-generate:hover { opacity: 0.9; transform: translateY(-1px); box-shadow: 0 6px 28px rgba(108,99,255,0.35); }
+    .btn-generate:active { transform: scale(0.98); }
+    .btn-generate:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .btn-spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+
+    /* ── Load from DB button ────────────────────────────── */
+    .btn-load-db {
+      display: flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 10px 14px; width: 100%;
+      background: rgba(59,207,207,0.08);
+      border: 1px solid rgba(59,207,207,0.3);
+      border-radius: 11px;
+      color: #3bcfcf; font-family: inherit; font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; transition: background 0.2s, border-color 0.2s, transform 0.15s;
+    }
+    .btn-load-db:hover { background: rgba(59,207,207,0.14); border-color: rgba(59,207,207,0.55); }
+    .btn-load-db:active { transform: scale(0.98); }
+    .btn-load-db:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .load-spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(59,207,207,0.3); border-top-color: #3bcfcf;
+      border-radius: 50%; animation: spin 0.7s linear infinite;
+    }
+
+    /* ── Toast notification ─────────────────────────────── */
+    .toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: #1e2136; border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px; padding: 12px 20px;
+      font-size: 0.85rem; font-weight: 500; color: #e8eaf6;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+      display: flex; align-items: center; gap: 10px;
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 50; white-space: nowrap;
+    }
+    .toast.visible { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    }
+    .toast-dot.success { background: #2dd4a0; }
+    .toast-dot.error   { background: #f87171; }
+    .toast-dot.info    { background: #3bcfcf; }
+
+    /* ── Right Panel (Results) ───────────────────────────── */
+    .results-panel {
+      padding-left: 28px;
+      min-height: 400px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .results-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .results-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+
+    .badge-purple { background: rgba(108,99,255,0.15); color: #6c63ff; border: 1px solid rgba(108,99,255,0.25); }
+    .badge-teal   { background: rgba(59,207,207,0.15);  color: #3bcfcf; border: 1px solid rgba(59,207,207,0.25); }
+    .badge-amber  { background: rgba(251,191,36,0.15);  color: #fbbf24; border: 1px solid rgba(251,191,36,0.25); }
+
+    .btn-print {
+      display: flex; align-items: center; gap: 8px;
+      padding: 9px 18px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      color: #8890b0; font-family: inherit; font-size: 0.83rem; font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, color 0.2s, border-color 0.2s;
+    }
+    .btn-print:hover { background: rgba(255,255,255,0.09); color: #e8eaf6; border-color: rgba(255,255,255,0.2); }
+
+    /* Empty / placeholder state */
+    .results-empty {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 60px 24px;
+      text-align: center;
+      color: #525870;
+      animation: fadeIn 0.4s ease;
+    }
+
+    .results-empty svg { opacity: 0.3; }
+    .results-empty h3 { font-size: 1.1rem; color: #8890b0; margin: 0; }
+    .results-empty p { font-size: 0.85rem; line-height: 1.6; max-width: 320px; margin: 0; }
+
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    /* Classroom result block */
+    .classroom-results { display: flex; flex-direction: column; gap: 22px; }
+
+    .classroom-block {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 16px;
+      overflow: hidden;
+      animation: fadeSlideIn 0.3s ease both;
+    }
+
+    .classroom-block-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      background: rgba(255,255,255,0.03);
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+
+    .classroom-block-name {
+      font-weight: 700;
+      font-size: 0.95rem;
+      color: #e8eaf6;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .classroom-block-name svg { color: #6c63ff; }
+
+    .classroom-block-meta {
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+
+    /* Bench grid */
+    .bench-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+      gap: 10px;
+      padding: 16px 20px;
+    }
+
+    .bench-cell {
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 0.78rem;
+      transition: border-color 0.2s, background 0.2s;
+    }
+
+    .bench-cell.occupied {
+      border-color: rgba(108,99,255,0.3);
+      background: rgba(108,99,255,0.06);
+    }
+
+    .bench-cell.empty {
+      border-style: dashed;
+      opacity: 0.45;
+    }
+
+    .bench-num {
+      font-size: 0.65rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #525870;
+      margin-bottom: 5px;
+    }
+
+    .bench-student {
+      font-weight: 600;
+      color: #e8eaf6;
+      font-size: 0.85rem;
+    }
+
+    .bench-dept {
+      font-size: 0.7rem;
+      color: #6c63ff;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+
+    .bench-empty-label {
+      color: #525870;
+      font-size: 0.8rem;
+    }
+
+    /* Alert / validation */
+    .alert {
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      font-weight: 500;
+      border: 1px solid;
+      animation: fadeSlideIn 0.2s ease both;
+    }
+    .alert-error { background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.3); color: #f87171; }
+    .alert-success { background: rgba(45,212,160,0.08); border-color: rgba(45,212,160,0.3); color: #2dd4a0; }
+
+    /* Page Guard */
+    #page-guard {
+      position: fixed; inset: 0; background: #0d0f1a;
+      display: flex; align-items: center; justify-content: center;
+      z-index: 999; transition: opacity 0.3s ease;
+    }
+    #page-guard.fade-out { opacity: 0; pointer-events: none; }
+    .guard-spinner {
+      width: 36px; height: 36px;
+      border: 3px solid rgba(108,99,255,0.2);
+      border-top-color: #6c63ff;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+    }
+
+    /* ── Responsive ──────────────────────────────────────── */
+    @media (max-width: 820px) {
+      .page-main { grid-template-columns: 1fr; padding: 20px 16px; }
+      .input-panel { padding-right: 0; border-right: none; border-bottom: 1px solid rgba(255,255,255,0.07); padding-bottom: 28px; }
+      .results-panel { padding-left: 0; padding-top: 28px; }
+      .topbar { padding: 14px 18px; }
+    }
+
+    @media print {
+      .topbar, .input-panel, .btn-print, #page-guard { display: none !important; }
+      body { background: #fff !important; }
+      .page-main { grid-template-columns: 1fr; padding: 0; }
+      .results-panel { padding: 0; }
+      .classroom-block { border: 1px solid #ccc; break-inside: avoid; }
+      .bench-cell { border: 1px solid #999; }
+      .bench-student { color: #000; }
+      .bench-dept { color: #555; }
+      .bench-num { color: #777; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Background blobs -->
+  <div class="bg-blob blob-1" aria-hidden="true"></div>
+  <div class="bg-blob blob-2" aria-hidden="true"></div>
+
+  <!-- Session guard overlay -->
+  <div id="page-guard" role="status" aria-label="Verifying session…">
+    <div class="guard-spinner"></div>
+  </div>
+
+  <div class="page-wrapper" id="page-content" style="display:none;">
+
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <svg width="28" height="28" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="32" height="32" rx="8" fill="url(#grad-top)"/>
+          <path d="M16 7L9 11V17C9 21.1 12.1 24.9 16 26C19.9 24.9 23 21.1 23 17V11L16 7Z" fill="white" fill-opacity="0.9"/>
+          <path d="M13.5 16.5L15.5 18.5L19 14.5" stroke="#6C63FF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          <defs>
+            <linearGradient id="grad-top" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#6C63FF"/><stop offset="1" stop-color="#3BCFCF"/>
+            </linearGradient>
+          </defs>
+        </svg>
+        <h1>ExamGuard <span>AI</span></h1>
+      </div>
+      <div class="topbar-right">
+        <a href="dashboard.html" class="back-btn" id="back-btn">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          Dashboard
+        </a>
+      </div>
+    </header>
+
+    <!-- Main grid -->
+    <div class="page-main" role="main">
+
+      <!-- ── Left Input Panel ── -->
+      <aside class="input-panel" aria-label="Seating configuration">
+        <div>
+          <p class="panel-title">Generate</p>
+          <h2 class="panel-heading">Seating Arrangement</h2>
+          <p class="panel-subheading">Fill in manually or load your saved data from the database.</p>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+          <!-- Load from Database button -->
+          <button type="button" class="btn-load-db" id="load-db-btn" style="flex: 1; margin: 0;">
+            <svg id="load-db-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span class="load-spinner hidden" id="load-db-spinner"></span>
+            <span id="load-db-label">Load DB</span>
+          </button>
+
+          <!-- Upload PDF button -->
+          <button type="button" class="btn-load-db" id="upload-pdf-btn" style="flex: 1; margin: 0; background: rgba(108,99,255,0.08); border-color: rgba(108,99,255,0.3); color: #6c63ff;" title="Auto-extract Student Groups from PDF">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+            <span class="load-spinner hidden" id="upload-pdf-spinner" style="border-color: rgba(108,99,255,0.3); border-top-color: #6c63ff;"></span>
+            <span id="upload-pdf-label">PDF Import</span>
+          </button>
+          <input type="file" id="pdf-upload-input" accept="application/pdf" style="display: none;" />
+        </div>
+
+        <!-- Student Groups -->
+        <div class="section-card" id="students-card">
+          <div class="section-card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Student Groups
+          </div>
+
+          <div class="group-headers">
+            <span>Department</span>
+            <span>From</span>
+            <span>To</span>
+            <span></span>
+          </div>
+
+          <div class="group-list" id="group-list">
+            <!-- Rows injected by JS -->
+          </div>
+
+          <button type="button" class="btn-add" id="add-group-btn" style="margin-top:12px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Group
+          </button>
+        </div>
+
+        <!-- Classrooms -->
+        <div class="section-card" id="classrooms-card">
+          <div class="section-card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+            Classrooms
+          </div>
+
+          <div class="classroom-headers">
+            <span>Room</span>
+            <span>Rows</span>
+            <span>Cols</span>
+            <span></span>
+          </div>
+
+          <div class="classroom-list" id="classroom-list">
+            <!-- Rows injected by JS -->
+          </div>
+
+          <button type="button" class="btn-add" id="add-classroom-btn" style="margin-top:12px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Classroom
+          </button>
+        </div>
+
+        <!-- Invigilators -->
+        <div class="section-card" id="invigilators-card">
+          <div class="section-card-title">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Invigilators
+          </div>
+          <div class="invigilator-headers">
+            <span>Name</span>
+            <span>Dept</span>
+            <span></span>
+          </div>
+          <div class="invigilator-list" id="invigilator-list">
+            <!-- Rows injected by JS -->
+          </div>
+          <button type="button" class="btn-add" id="add-invigilator-btn" style="margin-top:12px;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Add Invigilator
+          </button>
+        </div>
+
+        <!-- Validation alert -->
+        <div id="input-alert" style="display:none;"></div>
+
+        <!-- Configuration Settings -->
+        <div class="capacity-group">
+          <label for="capacity-input">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Students per Bench
+          </label>
+          <select id="capacity-input" aria-label="Students per bench">
+            <option value="1">1 Student (Strict spacing)</option>
+            <option value="2" selected>2 Students (Interleaved pairs)</option>
+          </select>
+        </div>
+
+        <!-- Generate button -->
+        <button type="button" class="btn-generate" id="generate-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span id="gen-btn-label">Generate Seating</span>
+          <span class="btn-spinner hidden" id="gen-spinner" aria-hidden="true"></span>
+        </button>
+      </aside>
+
+      <!-- ── Right Results Panel ── -->
+      <section class="results-panel" aria-label="Seating results" aria-live="polite">
+
+        <div class="results-header" id="results-header" style="display:none;">
+          <div class="results-meta" id="results-meta"></div>
+          <button type="button" class="btn-print" id="print-btn" onclick="window.print()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+            Print / PDF
+          </button>
+        </div>
+
+        <!-- Empty state -->
+        <div class="results-empty" id="results-empty">
+          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+            <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+          </svg>
+          <h3>No arrangement yet</h3>
+          <p>Fill in the student groups and classrooms on the left, then click <strong>Generate Seating</strong> to see the arrangement here.</p>
+        </div>
+
+        <!-- Results will be rendered here -->
+        <div class="classroom-results" id="results-container" style="display:none;"></div>
+
+      </section>
+    </div><!-- /page-main -->
+  </div><!-- /page-wrapper -->
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite">
+    <span class="toast-dot" id="toast-dot"></span>
+    <span id="toast-msg"></span>
+  </div>
+
+  <script src="seating.js"></script>
+</body>
+</html>
